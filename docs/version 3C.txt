@@ -1,0 +1,864 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle, ShieldCheck, Server, Radar, FileText, RefreshCcw,
+  Activity, Moon, Sun, PlayCircle, Loader2, LayoutDashboard, ShieldAlert,
+  History, TerminalSquare, Globe, LogOut, Lock, UserPlus, Eye, EyeOff,
+  TrendingUp, Plus, Edit3, X, Check, Download, BookOpen, Zap,
+} from "lucide-react";
+import {
+  PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  LineChart, Line, AreaChart, Area,
+} from "recharts";
+
+// ── ENV CONFIG — change this one place for prod/dev ──
+const API_BASE = import.meta?.env?.VITE_API_BASE || "http://127.0.0.1:8000";
+
+/* =====================================================
+   MATRIX RAIN
+===================================================== */
+function MatrixRain() {
+  const canvasRef = useRef(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+    resize();
+    window.addEventListener("resize", resize);
+    const chars = "01アイウエオカキクケコABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*<>/\\[]{}";
+    const fontSize = 13;
+    let drops = Array(Math.floor(window.innerWidth / fontSize)).fill(1);
+    const draw = () => {
+      ctx.fillStyle = "rgba(0,0,0,0.05)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = `${fontSize}px monospace`;
+      for (let i = 0; i < drops.length; i++) {
+        const char = chars[Math.floor(Math.random() * chars.length)];
+        const b = Math.random();
+        ctx.fillStyle = b > 0.95 ? "#ffffff" : b > 0.7 ? "#00ff41" : "#003b00";
+        ctx.fillText(char, i * fontSize, drops[i] * fontSize);
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i]++;
+      }
+    };
+    const interval = setInterval(draw, 40);
+    return () => { clearInterval(interval); window.removeEventListener("resize", resize); };
+  }, []);
+  return <canvas ref={canvasRef} className="fixed inset-0 z-0 opacity-40" style={{ pointerEvents: "none" }} />;
+}
+
+/* =====================================================
+   AUTH SCREEN
+===================================================== */
+function AuthScreen({ onLogin }) {
+  const [mode, setMode] = useState("login");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState("Analyst");
+  const [showPass, setShowPass] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [msgType, setMsgType] = useState("error");
+  const [loading, setLoading] = useState(false);
+
+  function resetForm() { setUsername(""); setPassword(""); setRole("Analyst"); setMsg(""); }
+
+  async function handleLogin() {
+    if (!username || !password) { setMsg("All fields required."); setMsgType("error"); return; }
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/login?username=${username}&password=${password}`, { method: "POST" });
+      const data = await res.json();
+      if (data.access_token) { localStorage.setItem("token", data.access_token); onLogin(); }
+      else { setMsg("Invalid credentials."); setMsgType("error"); }
+    } catch { setMsg("Cannot connect to backend."); setMsgType("error"); }
+    finally { setLoading(false); }
+  }
+
+  async function handleSignup() {
+    if (!username || !password) { setMsg("All fields required."); setMsgType("error"); return; }
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/register?username=${username}&password=${password}&role=${role}`, { method: "POST" });
+      const data = await res.json();
+      if (data.message) {
+        setMsg("Account created! You can now login."); setMsgType("success");
+        setTimeout(() => { setMode("login"); resetForm(); }, 1500);
+      } else { setMsg("Registration failed. Try a different username."); setMsgType("error"); }
+    } catch { setMsg("Cannot connect to backend."); setMsgType("error"); }
+    finally { setLoading(false); }
+  }
+
+  const roleInfo = {
+    Admin:   { color: "text-red-400",    border: "border-red-500",    bg: "bg-red-500/15",    desc: "Full system access" },
+    Analyst: { color: "text-yellow-400", border: "border-yellow-500", bg: "bg-yellow-500/15", desc: "Threat analysis & scanning" },
+    Viewer:  { color: "text-blue-400",   border: "border-blue-500",   bg: "bg-blue-500/15",   desc: "Read-only dashboard access" },
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-black relative overflow-hidden">
+      <MatrixRain />
+      <div className="fixed inset-0 z-0 opacity-10" style={{ backgroundImage: "linear-gradient(rgba(0,255,65,0.15) 1px,transparent 1px),linear-gradient(90deg,rgba(0,255,65,0.15) 1px,transparent 1px)", backgroundSize: "40px 40px" }} />
+      <div className="fixed top-1/4 left-1/4 w-96 h-96 bg-green-500 rounded-full opacity-5 blur-3xl z-0" />
+      <div className="fixed bottom-1/4 right-1/4 w-64 h-64 bg-cyan-500 rounded-full opacity-5 blur-3xl z-0" />
+      <div className="relative z-10 w-full max-w-md mx-4">
+        <div className="text-center mb-6">
+          <div className="inline-flex items-center gap-2 bg-green-500/10 border border-green-500/30 px-4 py-1.5 rounded-full mb-3">
+            <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+            <span className="text-green-400 text-xs font-mono tracking-widest">SYSTEM ONLINE</span>
+          </div>
+          <h1 className="text-3xl font-black text-white tracking-tight" style={{ fontFamily: "monospace", textShadow: "0 0 30px rgba(0,255,65,0.5)" }}>
+            VULNGUARD<span className="text-green-400"> AI</span>
+          </h1>
+          <p className="text-green-600 text-xs font-mono mt-1 tracking-widest">SOC COMMAND CENTER — SECURE ACCESS</p>
+        </div>
+        <div className="rounded-2xl p-6 space-y-4 border" style={{ background: "rgba(0,0,0,0.85)", borderColor: "rgba(0,255,65,0.25)", boxShadow: "0 0 40px rgba(0,255,65,0.08)", backdropFilter: "blur(20px)" }}>
+          <div className="flex rounded-xl overflow-hidden border border-green-900">
+            <button onClick={() => { setMode("login"); resetForm(); }} className={`flex-1 py-2.5 text-sm font-mono font-semibold flex items-center justify-center gap-2 transition-all ${mode === "login" ? "bg-green-500/20 text-green-400" : "text-green-800 hover:text-green-600"}`}><Lock size={13} /> LOGIN</button>
+            <button onClick={() => { setMode("signup"); resetForm(); }} className={`flex-1 py-2.5 text-sm font-mono font-semibold flex items-center justify-center gap-2 transition-all border-l border-green-900 ${mode === "signup" ? "bg-green-500/20 text-green-400" : "text-green-800 hover:text-green-600"}`}><UserPlus size={13} /> CREATE ACCOUNT</button>
+          </div>
+          <div>
+            <label className="text-xs font-mono text-green-600 mb-1.5 block tracking-widest">USERNAME</label>
+            <input className="w-full bg-black/60 border border-green-900 rounded-lg px-3 py-2.5 text-green-300 font-mono text-sm outline-none focus:border-green-500 placeholder-green-900" placeholder="enter username" value={username} onChange={e => setUsername(e.target.value)} onKeyDown={e => e.key === "Enter" && (mode === "login" ? handleLogin() : handleSignup())} />
+          </div>
+          <div>
+            <label className="text-xs font-mono text-green-600 mb-1.5 block tracking-widest">PASSWORD</label>
+            <div className="relative">
+              <input type={showPass ? "text" : "password"} className="w-full bg-black/60 border border-green-900 rounded-lg px-3 py-2.5 text-green-300 font-mono text-sm outline-none focus:border-green-500 placeholder-green-900 pr-10" placeholder="enter password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && (mode === "login" ? handleLogin() : handleSignup())} />
+              <button onClick={() => setShowPass(s => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-green-700 hover:text-green-400">{showPass ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+            </div>
+          </div>
+          {mode === "signup" && (
+            <div>
+              <label className="text-xs font-mono text-green-600 mb-1.5 block tracking-widest">ACCESS ROLE</label>
+              <div className="grid grid-cols-3 gap-2">
+                {["Admin", "Analyst", "Viewer"].map(r => (
+                  <button key={r} onClick={() => setRole(r)} className={`py-2.5 rounded-lg border text-xs font-mono font-semibold transition-all ${role === r ? `${roleInfo[r].border} ${roleInfo[r].bg} ${roleInfo[r].color}` : "border-green-900 text-green-800 hover:border-green-700 hover:text-green-600"}`}>{r}</button>
+                ))}
+              </div>
+              {role && <p className={`text-xs font-mono mt-2 ${roleInfo[role].color}`}>▸ {roleInfo[role].desc}</p>}
+            </div>
+          )}
+          <button onClick={mode === "login" ? handleLogin : handleSignup} disabled={loading} className="w-full py-3 rounded-xl font-mono font-bold text-sm tracking-widest disabled:opacity-50 flex items-center justify-center gap-2" style={{ background: "rgba(0,255,65,0.12)", border: "1px solid rgba(0,255,65,0.4)", color: "#00ff41" }}>
+            {loading ? <><Loader2 size={15} className="animate-spin" /> PROCESSING...</> : mode === "login" ? <><Lock size={15} /> AUTHENTICATE</> : <><UserPlus size={15} /> CREATE ACCOUNT</>}
+          </button>
+          {msg && <p className={`text-xs font-mono text-center ${msgType === "success" ? "text-green-400" : "text-red-400"}`}>{msgType === "success" ? "✓" : "✗"} {msg}</p>}
+        </div>
+        <p className="text-center text-green-900 text-xs font-mono mt-4 tracking-widest">VULNGUARD AI • AUTHORIZED ACCESS ONLY</p>
+      </div>
+    </div>
+  );
+}
+
+/* =====================================================
+   SHARED UI COMPONENTS
+===================================================== */
+function StatCard({ icon: Icon, label, value, dark }) {
+  return (
+    <div className={`rounded-2xl border p-4 shadow-sm ${dark ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white"}`}>
+      <div className="flex items-center justify-between">
+        <div>
+          <p className={`text-xs ${dark ? "text-slate-400" : "text-slate-500"}`}>{label}</p>
+          <p className="text-2xl font-bold mt-1">{value}</p>
+        </div>
+        <div className={`p-2 rounded-xl ${dark ? "bg-slate-800" : "bg-slate-100"}`}>
+          <Icon size={18} className={dark ? "text-slate-200" : "text-slate-700"} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Pill({ children, tone = "slate", dark }) {
+  const styles = {
+    critical: dark ? "bg-red-900 text-red-300" : "bg-red-100 text-red-700",
+    high:     dark ? "bg-orange-900 text-orange-300" : "bg-orange-100 text-orange-700",
+    medium:   dark ? "bg-yellow-900 text-yellow-300" : "bg-yellow-100 text-yellow-700",
+    low:      dark ? "bg-green-900 text-green-300" : "bg-green-100 text-green-700",
+    slate:    dark ? "bg-slate-800 text-slate-300" : "bg-slate-100 text-slate-700",
+  };
+  return <span className={`px-2 py-1 rounded-full text-xs font-medium ${styles[tone] || styles.slate}`}>{children}</span>;
+}
+
+function Panel({ title, icon: Icon, dark, children, right }) {
+  return (
+    <div className={`rounded-2xl border shadow-sm p-4 ${dark ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white"}`}>
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">{Icon && <Icon size={16} />}<h2 className="font-semibold">{title}</h2></div>
+        {right}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Select({ label, value, onChange, options, dark }) {
+  return (
+    <div>
+      {label && <label className={`text-xs mb-1 block font-medium ${dark ? "text-slate-400" : "text-slate-500"}`}>{label}</label>}
+      <select className={`w-full px-3 py-2 rounded-xl border text-sm outline-none ${dark ? "bg-slate-800 border-slate-700 text-slate-100" : "bg-slate-50 border-slate-200"}`} value={value} onChange={e => onChange(e.target.value)}>
+        {options.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </div>
+  );
+}
+
+/* =====================================================
+   CHARTS
+===================================================== */
+const PRIORITY_COLORS = { Critical: "#ef4444", High: "#f97316", Medium: "#eab308", Low: "#22c55e" };
+const STATUS_COLORS   = { Open: "#ef4444", Fixed: "#22c55e", Accepted: "#3b82f6" };
+
+function PriorityDonut({ data, dark }) {
+  const chartData = Object.entries(data).map(([name, value]) => ({ name, value })).filter(d => d.value > 0);
+  if (!chartData.length) return <p className={`text-sm text-center py-8 ${dark ? "text-slate-500" : "text-slate-400"}`}>No data yet.</p>;
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <PieChart>
+        <Pie data={chartData} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={3} dataKey="value">
+          {chartData.map(e => <Cell key={e.name} fill={PRIORITY_COLORS[e.name] || "#64748b"} />)}
+        </Pie>
+        <Tooltip contentStyle={{ background: dark ? "#1e293b" : "#fff", border: "none", borderRadius: 8, fontSize: 12 }} />
+        <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+      </PieChart>
+    </ResponsiveContainer>
+  );
+}
+
+function StatusBar({ data, dark }) {
+  const chartData = Object.entries(data).map(([name, value]) => ({ name, value }));
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <BarChart data={chartData} barSize={40}>
+        <CartesianGrid strokeDasharray="3 3" stroke={dark ? "#334155" : "#e2e8f0"} />
+        <XAxis dataKey="name" tick={{ fontSize: 12, fill: dark ? "#94a3b8" : "#64748b" }} />
+        <YAxis tick={{ fontSize: 12, fill: dark ? "#94a3b8" : "#64748b" }} allowDecimals={false} />
+        <Tooltip contentStyle={{ background: dark ? "#1e293b" : "#fff", border: "none", borderRadius: 8, fontSize: 12 }} />
+        <Bar dataKey="value" radius={[6, 6, 0, 0]}>{chartData.map(e => <Cell key={e.name} fill={STATUS_COLORS[e.name] || "#6366f1"} />)}</Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function ScanAreaChart({ data, dark }) {
+  const chartData = data.slice(-10).map((h, i) => ({ scan: `Scan ${i + 1}`, Critical: h.critical || 0, High: h.high || 0, Medium: h.medium || 0 }));
+  if (!chartData.length) return <p className={`text-sm text-center py-8 ${dark ? "text-slate-500" : "text-slate-400"}`}>No scan history yet.</p>;
+  return (
+    <ResponsiveContainer width="100%" height={250}>
+      <AreaChart data={chartData}>
+        <defs>
+          {[["cG","#ef4444"],["hG","#f97316"],["mG","#eab308"]].map(([id,c]) => (
+            <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={c} stopOpacity={0.3}/><stop offset="95%" stopColor={c} stopOpacity={0}/>
+            </linearGradient>
+          ))}
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke={dark ? "#334155" : "#e2e8f0"} />
+        <XAxis dataKey="scan" tick={{ fontSize: 11, fill: dark ? "#94a3b8" : "#64748b" }} />
+        <YAxis tick={{ fontSize: 11, fill: dark ? "#94a3b8" : "#64748b" }} allowDecimals={false} />
+        <Tooltip contentStyle={{ background: dark ? "#1e293b" : "#fff", border: "none", borderRadius: 8, fontSize: 12 }} />
+        <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+        <Area type="monotone" dataKey="Critical" stroke="#ef4444" fill="url(#cG)" strokeWidth={2} />
+        <Area type="monotone" dataKey="High"     stroke="#f97316" fill="url(#hG)" strokeWidth={2} />
+        <Area type="monotone" dataKey="Medium"   stroke="#eab308" fill="url(#mG)" strokeWidth={2} />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
+function TopRisksChart({ assets, vulns, dark }) {
+  const riskMap = {};
+  vulns.forEach(v => { riskMap[v.asset_id] = (riskMap[v.asset_id] || 0) + (v.risk_score || 0); });
+  const chartData = assets.map(a => ({ name: a.name || `Asset ${a.id}`, risk: riskMap[a.id] || 0 })).sort((a,b) => b.risk - a.risk).slice(0,6);
+  if (!chartData.length || chartData.every(d => d.risk === 0)) return <p className={`text-sm text-center py-8 ${dark ? "text-slate-500" : "text-slate-400"}`}>No risk data yet.</p>;
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <BarChart data={chartData} layout="vertical" barSize={18}>
+        <CartesianGrid strokeDasharray="3 3" stroke={dark ? "#334155" : "#e2e8f0"} />
+        <XAxis type="number" tick={{ fontSize: 11, fill: dark ? "#94a3b8" : "#64748b" }} />
+        <YAxis dataKey="name" type="category" width={90} tick={{ fontSize: 11, fill: dark ? "#94a3b8" : "#64748b" }} />
+        <Tooltip contentStyle={{ background: dark ? "#1e293b" : "#fff", border: "none", borderRadius: 8, fontSize: 12 }} />
+        <Bar dataKey="risk" fill="#6366f1" radius={[0,6,6,0]} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function TrendLine({ history, dark }) {
+  const chartData = history.slice(-10).map((h, i) => ({ scan: `#${i+1}`, total: h.total_vulns || 0 }));
+  if (!chartData.length) return <p className={`text-sm text-center py-8 ${dark ? "text-slate-500" : "text-slate-400"}`}>No trend data yet.</p>;
+  return (
+    <ResponsiveContainer width="100%" height={180}>
+      <LineChart data={chartData}>
+        <CartesianGrid strokeDasharray="3 3" stroke={dark ? "#334155" : "#e2e8f0"} />
+        <XAxis dataKey="scan" tick={{ fontSize: 11, fill: dark ? "#94a3b8" : "#64748b" }} />
+        <YAxis tick={{ fontSize: 11, fill: dark ? "#94a3b8" : "#64748b" }} allowDecimals={false} />
+        <Tooltip contentStyle={{ background: dark ? "#1e293b" : "#fff", border: "none", borderRadius: 8, fontSize: 12 }} />
+        <Line type="monotone" dataKey="total" stroke="#6366f1" strokeWidth={2} dot={{ fill: "#6366f1", r: 4 }} />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+function NistFrequencyChart({ data, dark }) {
+  const chartData = Object.entries(data).slice(0, 10).map(([control, count]) => ({ control, count }));
+  if (!chartData.length) return <p className={`text-sm text-center py-8 ${dark ? "text-slate-500" : "text-slate-400"}`}>No compliance data yet.</p>;
+  return (
+    <ResponsiveContainer width="100%" height={250}>
+      <BarChart data={chartData} layout="vertical" barSize={14}>
+        <CartesianGrid strokeDasharray="3 3" stroke={dark ? "#334155" : "#e2e8f0"} />
+        <XAxis type="number" tick={{ fontSize: 10, fill: dark ? "#94a3b8" : "#64748b" }} allowDecimals={false} />
+        <YAxis dataKey="control" type="category" width={70} tick={{ fontSize: 10, fill: dark ? "#94a3b8" : "#64748b" }} />
+        <Tooltip contentStyle={{ background: dark ? "#1e293b" : "#fff", border: "none", borderRadius: 8, fontSize: 12 }} />
+        <Bar dataKey="count" fill="#6366f1" radius={[0,4,4,0]} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+/* =====================================================
+   ROOT
+===================================================== */
+export default function App() {
+  const [auth, setAuth] = useState(!!localStorage.getItem("token"));
+  if (!auth) return <AuthScreen onLogin={() => setAuth(true)} />;
+  return <CommandCenter logout={() => { localStorage.removeItem("token"); setAuth(false); }} />;
+}
+
+/* =====================================================
+   COMMAND CENTER
+===================================================== */
+function CommandCenter({ logout }) {
+  const token = localStorage.getItem("token");
+  const [page, setPage] = useState("dashboard");
+  const [dark, setDark] = useState(true);
+
+  const [summary, setSummary]   = useState(null);
+  const [assets, setAssets]     = useState([]);
+  const [vulns, setVulns]       = useState([]);
+  const [tickets, setTickets]   = useState([]);
+  const [history, setHistory]   = useState([]);
+  const [compliance, setCompliance] = useState(null);
+
+  const [scanTarget, setScanTarget]   = useState("");
+  const [scanAssetId, setScanAssetId] = useState("");
+  const [loading, setLoading]         = useState(false);
+  const [parallelLoading, setParallelLoading] = useState(false);
+  const [msg, setMsg]                 = useState("");
+  const [scanProgress, setScanProgress] = useState(0);
+
+  const [terminalLogs, setTerminalLogs] = useState(["SOC Initialized...", "Threat Intelligence Connected"]);
+
+  const [showAddAsset, setShowAddAsset] = useState(false);
+  const [newAsset, setNewAsset] = useState({ name: "", target: "", asset_type: "Server", criticality: "Medium" });
+  const [assetMsg, setAssetMsg] = useState("");
+
+  const [editingVuln,   setEditingVuln]   = useState(null);
+  const [editingTicket, setEditingTicket] = useState(null);
+
+  const [pdfLoading, setPdfLoading] = useState(false);
+
+  function authFetch(url, opts = {}) {
+    return fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(opts.headers || {}) } });
+  }
+
+  async function fetchAll() {
+    try {
+      const [s, a, v, t, h] = await Promise.all([
+        authFetch(`${API_BASE}/dashboard/summary`).then(r => r.json()).catch(() => null),
+        authFetch(`${API_BASE}/assets/`).then(r => r.json()).catch(() => []),
+        authFetch(`${API_BASE}/vulnerabilities/`).then(r => r.json()).catch(() => []),
+        authFetch(`${API_BASE}/tickets/`).then(r => r.json()).catch(() => []),
+        authFetch(`${API_BASE}/history/`).then(r => r.json()).catch(() => []),
+      ]);
+      setSummary(s);
+      setAssets(Array.isArray(a) ? a : []);
+      setVulns(Array.isArray(v) ? v : []);
+      setTickets(Array.isArray(t) ? t : []);
+      setHistory(Array.isArray(h) ? h : []);
+      setTerminalLogs(l => [...l.slice(-10), `Heartbeat ${new Date().toLocaleTimeString()}`]);
+    } catch (e) { console.error(e); }
+  }
+
+  async function fetchCompliance() {
+    try {
+      const data = await authFetch(`${API_BASE}/reports/compliance`).then(r => r.json()).catch(() => null);
+      setCompliance(data);
+    } catch (e) { console.error(e); }
+  }
+
+  useEffect(() => { fetchAll(); }, []);
+  useEffect(() => { const id = setInterval(fetchAll, 5000); return () => clearInterval(id); }, []);
+  useEffect(() => { if (page === "compliance") fetchCompliance(); }, [page]);
+
+  /* ── ADD ASSET ── */
+  async function addAsset() {
+    if (!newAsset.name || !newAsset.target) { setAssetMsg("Name and Target are required."); return; }
+    try {
+      const res = await authFetch(`${API_BASE}/assets/`, { method: "POST", body: JSON.stringify(newAsset) });
+      const data = await res.json();
+      if (data.id) {
+        setAssetMsg("Asset added!");
+        setNewAsset({ name: "", target: "", asset_type: "Server", criticality: "Medium" });
+        setShowAddAsset(false);
+        setTerminalLogs(l => [...l.slice(-10), `Asset added: ${newAsset.name} → ${newAsset.target}`]);
+        fetchAll();
+      } else { setAssetMsg("Failed. Target may already exist."); }
+    } catch { setAssetMsg("Error connecting to backend."); }
+  }
+
+  /* ── TRIGGER SCAN ── */
+  async function triggerScan() {
+    if (!scanAssetId || !scanTarget) { setMsg("Asset and target required."); return; }
+    setLoading(true); setScanProgress(10); setMsg("Scan started...");
+    setTerminalLogs(l => [...l.slice(-10), `Scan → Asset ${scanAssetId} | ${scanTarget}`]);
+    const timer = setInterval(() => setScanProgress(p => p < 90 ? p + 10 : p), 700);
+    try {
+      const res = await authFetch(`${API_BASE}/scan/${scanAssetId}?target=${encodeURIComponent(scanTarget)}`, { method: "POST" });
+      const data = await res.json();
+      setScanProgress(100);
+      setMsg(data.message || "Scan completed");
+      setTerminalLogs(l => [...l.slice(-10), `Scan complete → ${data.message || "Done"}`]);
+      await fetchAll();
+    } catch {
+      setMsg("Scan failed."); setTerminalLogs(l => [...l.slice(-10), "ERROR: Scan failed."]);
+    } finally { clearInterval(timer); setTimeout(() => setScanProgress(0), 1200); setLoading(false); }
+  }
+
+  /* ── PARALLEL SCAN ALL ── */
+  async function runParallelScans() {
+    if (!assets.length) { setMsg("No assets to scan."); return; }
+    setParallelLoading(true);
+    setMsg("Running parallel scans on all assets...");
+    setTerminalLogs(l => [...l.slice(-10), `⚡ Parallel scan started for ${assets.length} assets`]);
+    try {
+      const res = await authFetch(`${API_BASE}/scan/parallel`, { method: "POST" });
+      const data = await res.json();
+      setMsg(data.message || "Parallel scans completed");
+      data.results?.forEach(r => {
+        setTerminalLogs(l => [...l.slice(-10), `Asset ${r.asset_id}: ${r.status} — ${r.findings ?? 0} findings`]);
+      });
+      await fetchAll();
+    } catch { setMsg("Parallel scan failed."); }
+    finally { setParallelLoading(false); }
+  }
+
+  /* ── UPDATE VULN STATUS ── */
+  async function updateVulnStatus(id, status) {
+    await authFetch(`${API_BASE}/vulnerabilities/${id}/status?status=${status}`, { method: "PUT" });
+    setEditingVuln(null);
+    setTerminalLogs(l => [...l.slice(-10), `Vuln #${id} → ${status}`]);
+    fetchAll();
+  }
+
+  /* ── UPDATE TICKET STATUS ── */
+  async function updateTicketStatus(id, status) {
+    await authFetch(`${API_BASE}/tickets/${id}/status?status=${status}`, { method: "PUT" });
+    setEditingTicket(null);
+    setTerminalLogs(l => [...l.slice(-10), `Ticket #${id} → ${status}`]);
+    fetchAll();
+  }
+
+  /* ── DOWNLOAD PDF ── */
+  async function downloadPDF() {
+    setPdfLoading(true);
+    setTerminalLogs(l => [...l.slice(-10), "Generating PDF report..."]);
+    try {
+      const res = await authFetch(`${API_BASE}/reports/vulnerabilities/pdf`);
+      if (!res.ok) throw new Error("Failed");
+      const blob = await res.blob();
+      const url  = window.URL.createObjectURL(blob);
+      const a    = document.createElement("a");
+      a.href     = url;
+      a.download = `VulnGuard_SOC_Report_${new Date().toISOString().split("T")[0]}.pdf`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      setTerminalLogs(l => [...l.slice(-10), "PDF report downloaded successfully"]);
+    } catch { setTerminalLogs(l => [...l.slice(-10), "ERROR: PDF generation failed"]); }
+    finally { setPdfLoading(false); }
+  }
+
+  const priorityCounts = useMemo(() => {
+    const out = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+    vulns.forEach(v => { if (out[v.priority] !== undefined) out[v.priority]++; });
+    return out;
+  }, [vulns]);
+
+  const statusCounts = useMemo(() => {
+    const out = { Open: 0, Fixed: 0, Accepted: 0 };
+    vulns.forEach(v => { if (out[v.status] !== undefined) out[v.status]++; });
+    return out;
+  }, [vulns]);
+
+  function priorityPill(p) {
+    const t = (p || "").toLowerCase();
+    if (t === "critical") return <Pill tone="critical" dark={dark}>Critical</Pill>;
+    if (t === "high")     return <Pill tone="high"     dark={dark}>High</Pill>;
+    if (t === "medium")   return <Pill tone="medium"   dark={dark}>Medium</Pill>;
+    if (t === "low")      return <Pill tone="low"      dark={dark}>Low</Pill>;
+    return <Pill dark={dark}>{p || "N/A"}</Pill>;
+  }
+
+  const pageBg    = dark ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-900";
+  const muted     = dark ? "text-slate-400" : "text-slate-600";
+  const sidebarBg = dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200";
+  const inputCls  = `px-3 py-2 rounded-xl border text-sm outline-none ${dark ? "bg-slate-800 border-slate-700 text-slate-100" : "bg-slate-50 border-slate-200"}`;
+
+  function SidebarBtn({ icon: Icon, label, pageKey }) {
+    const active = page === pageKey;
+    return (
+      <button onClick={() => setPage(pageKey)} className={`flex items-center gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium transition-all ${active ? dark ? "bg-indigo-600 text-white" : "bg-indigo-100 text-indigo-700" : dark ? "hover:bg-slate-800 text-slate-300" : "hover:bg-slate-100 text-slate-600"}`}>
+        <Icon size={16} /><span>{label}</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className={`flex min-h-screen ${pageBg}`}>
+
+      {/* SIDEBAR */}
+      <div className={`w-56 border-r flex-shrink-0 flex flex-col p-4 gap-1.5 ${sidebarBg}`}>
+        <div className="mb-4">
+          <h1 className="font-bold text-sm tracking-widest">SOC COMMAND</h1>
+          <p className={`text-xs ${muted}`}>VulnGuard AI</p>
+        </div>
+        <SidebarBtn icon={LayoutDashboard} label="Dashboard"   pageKey="dashboard" />
+        <SidebarBtn icon={TrendingUp}      label="Analytics"   pageKey="analytics" />
+        <SidebarBtn icon={Server}          label="Assets"      pageKey="assets" />
+        <SidebarBtn icon={ShieldAlert}     label="Threats"     pageKey="threats" />
+        <SidebarBtn icon={FileText}        label="Tickets"     pageKey="tickets" />
+        <SidebarBtn icon={History}         label="History"     pageKey="history" />
+        <SidebarBtn icon={BookOpen}        label="Compliance"  pageKey="compliance" />
+        <SidebarBtn icon={TerminalSquare}  label="Terminal"    pageKey="terminal" />
+
+        <div className="mt-auto space-y-2 pt-4">
+          {/* PDF DOWNLOAD BUTTON */}
+          <button onClick={downloadPDF} disabled={pdfLoading} className="flex items-center gap-2 w-full px-3 py-2 rounded-xl border text-sm text-indigo-400 border-indigo-800 hover:bg-indigo-900/30 disabled:opacity-50">
+            {pdfLoading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+            {pdfLoading ? "Generating..." : "Download PDF"}
+          </button>
+          <button onClick={() => setDark(d => !d)} className={`flex items-center gap-2 w-full px-3 py-2 rounded-xl border text-sm ${dark ? "border-slate-700 hover:bg-slate-800" : "border-slate-200 hover:bg-slate-100"}`}>
+            {dark ? <Sun size={14} /> : <Moon size={14} />} {dark ? "Light Mode" : "Dark Mode"}
+          </button>
+          <button onClick={logout} className="flex items-center gap-2 w-full px-3 py-2 rounded-xl border text-sm text-red-400 border-red-900 hover:bg-red-900/30">
+            <LogOut size={14} /> Logout
+          </button>
+        </div>
+      </div>
+
+      {/* MAIN */}
+      <div className="flex-1 p-4 md:p-6 space-y-5 overflow-auto">
+
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">VulnGuard AI — SOC Command Center</h1>
+            <p className={`text-sm ${muted}`}>Real-time monitoring • Automated scanning • SOC operations</p>
+          </div>
+          <button onClick={fetchAll} className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-sm ${dark ? "bg-slate-900 border-slate-700" : "bg-white"}`}>
+            <RefreshCcw size={16} /> Refresh
+          </button>
+        </div>
+
+        {/* ══ DASHBOARD ══ */}
+        {page === "dashboard" && (
+          <>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <StatCard icon={Server}        label="Total Assets"    value={summary?.assets ?? 0} dark={dark} />
+              <StatCard icon={AlertTriangle} label="Vulnerabilities" value={summary?.vulnerabilities ?? 0} dark={dark} />
+              <StatCard icon={ShieldCheck}   label="Open Issues"     value={summary?.status_breakdown?.open ?? 0} dark={dark} />
+              <StatCard icon={FileText}      label="Active Tickets"  value={tickets.filter(t => t.status !== "Closed").length} dark={dark} />
+            </div>
+
+            <Panel title="Risk Overview" icon={Activity} dark={dark}>
+              <div className="flex flex-wrap gap-2">
+                <Pill tone="critical" dark={dark}>Critical: {priorityCounts.Critical}</Pill>
+                <Pill tone="high"     dark={dark}>High: {priorityCounts.High}</Pill>
+                <Pill tone="medium"   dark={dark}>Medium: {priorityCounts.Medium}</Pill>
+                <Pill tone="low"      dark={dark}>Low: {priorityCounts.Low}</Pill>
+              </div>
+            </Panel>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Panel title="Priority Breakdown" icon={Activity}    dark={dark}><PriorityDonut data={priorityCounts} dark={dark} /></Panel>
+              <Panel title="Status Overview"    icon={ShieldCheck} dark={dark}><StatusBar data={statusCounts} dark={dark} /></Panel>
+            </div>
+
+            <Panel title="Vulnerability Trend" icon={TrendingUp} dark={dark}><TrendLine history={history} dark={dark} /></Panel>
+
+            <Panel title="Attack Map (Demo)" icon={Globe} dark={dark}>
+              <p className={`text-xs mb-2 ${muted}`}>Live threat signal visualization — project demo.</p>
+              <div className={`h-36 flex items-center justify-center rounded-xl border ${dark ? "border-slate-700 text-slate-400" : "border-slate-200 text-slate-500"}`}>🌍 Incoming Threat Signals...</div>
+            </Panel>
+
+            {/* SCAN CONTROL */}
+            <Panel title="Scan Control Center" icon={Radar} dark={dark}
+              right={
+                <div className="flex gap-2">
+                  <button onClick={runParallelScans} disabled={parallelLoading} className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-yellow-400 border border-yellow-800 hover:bg-yellow-900/30 disabled:opacity-50`}>
+                    {parallelLoading ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />}
+                    {parallelLoading ? "Scanning..." : "Parallel Scan All"}
+                  </button>
+                  <button onClick={() => { /* run all sequential */ }} className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm ${dark ? "bg-slate-800 hover:bg-slate-700" : "bg-slate-100 hover:bg-slate-200"}`}>
+                    <PlayCircle size={14} /> Run All
+                  </button>
+                </div>
+              }
+            >
+              <p className={`text-xs mb-3 ${muted}`}>IP → Nmap network scan | URL (http/https) → OWASP ZAP web scan | ⚡ Parallel scans all assets simultaneously</p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <select className={inputCls} value={scanAssetId} onChange={e => { setScanAssetId(e.target.value); const a = assets.find(a => String(a.id) === e.target.value); if (a) setScanTarget(a.target); }}>
+                  <option value="">— Select Asset —</option>
+                  {assets.map(a => <option key={a.id} value={a.id}>{a.name} (ID: {a.id})</option>)}
+                </select>
+                <input className={inputCls} placeholder="Target (auto-filled or override)" value={scanTarget} onChange={e => setScanTarget(e.target.value)} />
+                <button onClick={triggerScan} disabled={loading} className="px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-60 inline-flex items-center justify-center gap-2">
+                  {loading ? <><Loader2 size={16} className="animate-spin" /> Scanning...</> : <><Radar size={16} /> Start Scan</>}
+                </button>
+              </div>
+              {scanProgress > 0 && (
+                <div className="mt-3">
+                  <div className={`w-full h-2 rounded-full ${dark ? "bg-slate-800" : "bg-slate-200"}`}>
+                    <div className="h-2 rounded-full bg-indigo-500 transition-all" style={{ width: `${scanProgress}%` }} />
+                  </div>
+                  <p className={`text-xs mt-1 ${muted}`}>Progress: {scanProgress}%</p>
+                </div>
+              )}
+              {msg && <p className={`text-sm mt-3 ${muted}`}>{msg}</p>}
+            </Panel>
+          </>
+        )}
+
+        {/* ══ ANALYTICS ══ */}
+        {page === "analytics" && (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Panel title="Priority Distribution" icon={Activity}    dark={dark}><PriorityDonut data={priorityCounts} dark={dark} /></Panel>
+              <Panel title="Status Breakdown"      icon={ShieldCheck} dark={dark}><StatusBar data={statusCounts} dark={dark} /></Panel>
+            </div>
+            <Panel title="Scan History Trend"      icon={TrendingUp}  dark={dark}><ScanAreaChart data={history} dark={dark} /></Panel>
+            <Panel title="Top Risky Assets"        icon={AlertTriangle} dark={dark}><TopRisksChart assets={assets} vulns={vulns} dark={dark} /></Panel>
+            <Panel title="Total Vulnerability Trend" icon={TrendingUp} dark={dark}><TrendLine history={history} dark={dark} /></Panel>
+          </>
+        )}
+
+        {/* ══ ASSETS ══ */}
+        {page === "assets" && (
+          <Panel title="Asset Inventory" icon={Server} dark={dark}
+            right={<button onClick={() => { setShowAddAsset(!showAddAsset); setAssetMsg(""); }} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-500">{showAddAsset ? <><X size={14}/> Cancel</> : <><Plus size={14}/> Add Asset</>}</button>}
+          >
+            {showAddAsset && (
+              <div className={`mb-4 p-4 rounded-xl border ${dark ? "bg-slate-800 border-slate-700" : "bg-slate-50 border-slate-200"}`}>
+                <h3 className="font-semibold text-sm mb-3">Add New Asset</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div><label className={`text-xs mb-1 block ${muted}`}>Asset Name *</label><input className={inputCls + " w-full"} placeholder="e.g. Web Server" value={newAsset.name} onChange={e => setNewAsset({...newAsset, name: e.target.value})} /></div>
+                  <div><label className={`text-xs mb-1 block ${muted}`}>Target (IP or URL) *</label><input className={inputCls + " w-full"} placeholder="e.g. 192.168.1.1 or http://example.com" value={newAsset.target} onChange={e => setNewAsset({...newAsset, target: e.target.value})} /></div>
+                  <Select label="Asset Type"   value={newAsset.asset_type}  onChange={v => setNewAsset({...newAsset, asset_type: v})}  options={["Server","Web","Database","Network","Workstation"]} dark={dark} />
+                  <Select label="Criticality"  value={newAsset.criticality} onChange={v => setNewAsset({...newAsset, criticality: v})} options={["Critical","High","Medium","Low"]} dark={dark} />
+                </div>
+                <div className="flex items-center gap-3 mt-3">
+                  <button onClick={addAsset} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-green-600 text-white text-sm hover:bg-green-500"><Check size={14}/> Save Asset</button>
+                  {assetMsg && <p className={`text-xs ${assetMsg.includes("added") ? "text-green-400" : "text-red-400"}`}>{assetMsg}</p>}
+                </div>
+              </div>
+            )}
+            <div className="overflow-auto">
+              <table className="w-full text-sm">
+                <thead><tr className={`text-left border-b ${dark ? "text-slate-400 border-slate-800" : "text-slate-500"}`}>
+                  <th className="py-2">ID</th><th>Name</th><th>Target</th><th>Type</th><th>Criticality</th><th>Action</th>
+                </tr></thead>
+                <tbody>
+                  {assets.map(a => (
+                    <tr key={a.id} className={`border-b ${dark ? "border-slate-800" : ""}`}>
+                      <td className="py-2 font-mono text-xs">{a.id}</td>
+                      <td className="font-medium">{a.name}</td>
+                      <td className={`font-mono text-xs ${muted}`}>{a.target}</td>
+                      <td>{a.asset_type}</td>
+                      <td>{priorityPill(a.criticality)}</td>
+                      <td><button onClick={() => { setScanAssetId(String(a.id)); setScanTarget(a.target); setPage("dashboard"); }} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-600/20 text-indigo-400 text-xs hover:bg-indigo-600/40"><Radar size={11}/> Scan</button></td>
+                    </tr>
+                  ))}
+                  {!assets.length && <tr><td colSpan={6} className={`py-6 text-center ${muted}`}>No assets yet. Click "Add Asset" to get started.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        )}
+
+        {/* ══ THREATS ══ */}
+        {page === "threats" && (
+          <Panel title="Vulnerability Intelligence" icon={ShieldAlert} dark={dark}>
+            <div className="overflow-auto">
+              <table className="w-full text-sm">
+                <thead><tr className={`text-left border-b ${dark ? "text-slate-400 border-slate-800" : "text-slate-500"}`}>
+                  <th className="py-2">ID</th><th>Asset</th><th>Service</th><th>CVE ID</th><th>CVSS</th><th>Priority</th><th>Status</th><th>Action</th>
+                </tr></thead>
+                <tbody>
+                  {vulns.map(v => (
+                    <tr key={v.id} className={`border-b ${dark ? "border-slate-800" : ""}`}>
+                      <td className="py-2 font-mono text-xs">{v.id}</td>
+                      <td>{assets.find(a => a.id === v.asset_id)?.name || `Asset ${v.asset_id}`}</td>
+                      <td className="font-medium">{v.service}</td>
+                      <td className={`font-mono text-xs ${v.cve_id ? "text-blue-400" : muted}`}>{v.cve_id || "—"}</td>
+                      <td>{v.cvss_score || v.risk_score || "—"}</td>
+                      <td>{priorityPill(v.priority)}</td>
+                      <td>
+                        {editingVuln === v.id
+                          ? <select className={`text-xs rounded px-1 py-0.5 border ${dark ? "bg-slate-700 border-slate-600" : "bg-white border-slate-200"}`} defaultValue={v.status} onChange={e => updateVulnStatus(v.id, e.target.value)}><option>Open</option><option>Fixed</option><option>Accepted</option></select>
+                          : <span className={`text-xs px-2 py-0.5 rounded-full ${v.status === "Fixed" ? "bg-green-900 text-green-300" : v.status === "Accepted" ? "bg-blue-900 text-blue-300" : "bg-red-900 text-red-300"}`}>{v.status}</span>}
+                      </td>
+                      <td><button onClick={() => setEditingVuln(editingVuln === v.id ? null : v.id)} className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs ${dark ? "hover:bg-slate-700" : "hover:bg-slate-100"}`}><Edit3 size={11}/> {editingVuln === v.id ? "Cancel" : "Edit"}</button></td>
+                    </tr>
+                  ))}
+                  {!vulns.length && <tr><td colSpan={8} className={`py-6 text-center ${muted}`}>No vulnerabilities found. Run a scan first.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        )}
+
+        {/* ══ TICKETS ══ */}
+        {page === "tickets" && (
+          <Panel title="SOC Ticket Management" icon={FileText} dark={dark}>
+            <div className="overflow-auto">
+              <table className="w-full text-sm">
+                <thead><tr className={`text-left border-b ${dark ? "text-slate-400 border-slate-800" : "text-slate-500"}`}>
+                  <th className="py-2">ID</th><th>Asset</th><th>Severity</th><th>Title</th><th>Status</th><th>Action</th>
+                </tr></thead>
+                <tbody>
+                  {tickets.map(t => (
+                    <tr key={t.id} className={`border-b ${dark ? "border-slate-800" : ""}`}>
+                      <td className="py-2 font-mono text-xs">{t.id}</td>
+                      <td>{assets.find(a => a.id === t.asset_id)?.name || `Asset ${t.asset_id}`}</td>
+                      <td>{priorityPill(t.severity)}</td>
+                      <td className="font-medium">{t.title}</td>
+                      <td>
+                        {editingTicket === t.id
+                          ? <select className={`text-xs rounded px-1 py-0.5 border ${dark ? "bg-slate-700 border-slate-600" : "bg-white border-slate-200"}`} defaultValue={t.status} onChange={e => updateTicketStatus(t.id, e.target.value)}><option>Open</option><option>In-Progress</option><option>Closed</option></select>
+                          : <span className={`text-xs px-2 py-0.5 rounded-full ${t.status === "Closed" ? "bg-green-900 text-green-300" : t.status === "In-Progress" ? "bg-yellow-900 text-yellow-300" : "bg-red-900 text-red-300"}`}>{t.status}</span>}
+                      </td>
+                      <td><button onClick={() => setEditingTicket(editingTicket === t.id ? null : t.id)} className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs ${dark ? "hover:bg-slate-700" : "hover:bg-slate-100"}`}><Edit3 size={11}/> {editingTicket === t.id ? "Cancel" : "Edit"}</button></td>
+                    </tr>
+                  ))}
+                  {!tickets.length && <tr><td colSpan={6} className={`py-6 text-center ${muted}`}>No tickets yet. Auto-created on Critical/High findings.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        )}
+
+        {/* ══ HISTORY ══ */}
+        {page === "history" && (
+          <>
+            <Panel title="Scan History Trend" icon={TrendingUp} dark={dark}><ScanAreaChart data={history} dark={dark} /></Panel>
+            <Panel title="Scan History Log" icon={History} dark={dark}>
+              <div className="overflow-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className={`text-left border-b ${dark ? "text-slate-400 border-slate-800" : "text-slate-500"}`}>
+                    <th className="py-2">Scan #</th><th>Asset</th><th>Total</th><th>Critical</th><th>High</th><th>Medium</th><th>Low</th>
+                  </tr></thead>
+                  <tbody>
+                    {history.map((h, i) => (
+                      <tr key={h.id} className={`border-b ${dark ? "border-slate-800" : ""}`}>
+                        <td className="py-2 font-mono text-xs">#{i+1}</td>
+                        <td>{assets.find(a => a.id === h.asset_id)?.name || `Asset ${h.asset_id}`}</td>
+                        <td className="font-bold">{h.total_vulns}</td>
+                        <td><Pill tone="critical" dark={dark}>{h.critical}</Pill></td>
+                        <td><Pill tone="high"     dark={dark}>{h.high}</Pill></td>
+                        <td><Pill tone="medium"   dark={dark}>{h.medium}</Pill></td>
+                        <td><Pill tone="low"      dark={dark}>{h.low}</Pill></td>
+                      </tr>
+                    ))}
+                    {!history.length && <tr><td colSpan={7} className={`py-6 text-center ${muted}`}>No scan history yet.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          </>
+        )}
+
+        {/* ══ COMPLIANCE ══ */}
+        {page === "compliance" && (
+          <>
+            {/* Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <StatCard icon={BookOpen}      label="Total Vulnerabilities"     value={compliance?.total_vulnerabilities ?? "—"} dark={dark} />
+              <StatCard icon={ShieldCheck}   label="NIST Controls Triggered"   value={compliance?.summary?.nist_controls_triggered ?? "—"} dark={dark} />
+              <StatCard icon={AlertTriangle} label="ISO Controls Triggered"    value={compliance?.summary?.iso_controls_triggered ?? "—"} dark={dark} />
+            </div>
+
+            {/* Framework badge */}
+            {compliance?.summary?.framework && (
+              <div className={`rounded-xl px-4 py-2 border text-xs font-mono ${dark ? "bg-slate-900 border-slate-700 text-indigo-400" : "bg-indigo-50 border-indigo-200 text-indigo-700"}`}>
+                ▸ Framework: {compliance.summary.framework}
+              </div>
+            )}
+
+            {/* NIST Frequency Chart */}
+            <Panel title="NIST SP 800-53 — Most Triggered Controls" icon={ShieldCheck} dark={dark}>
+              <NistFrequencyChart data={compliance?.nist_control_frequency || {}} dark={dark} />
+            </Panel>
+
+            {/* ISO Frequency Chart */}
+            <Panel title="ISO 27001 Annex A — Most Triggered Controls" icon={BookOpen} dark={dark}>
+              <NistFrequencyChart data={compliance?.iso_control_frequency || {}} dark={dark} />
+            </Panel>
+
+            {/* Compliance Mapping Table */}
+            <Panel title="Vulnerability → Compliance Mapping" icon={FileText} dark={dark}
+              right={<button onClick={downloadPDF} disabled={pdfLoading} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm hover:bg-indigo-500 disabled:opacity-50">{pdfLoading ? <Loader2 size={14} className="animate-spin"/> : <Download size={14}/>} {pdfLoading ? "Generating..." : "Download Full PDF Report"}</button>}
+            >
+              {!compliance ? (
+                <p className={`text-sm text-center py-8 ${muted}`}>Loading compliance data...</p>
+              ) : (
+                <div className="overflow-auto">
+                  <table className="w-full text-sm">
+                    <thead><tr className={`text-left border-b ${dark ? "text-slate-400 border-slate-800" : "text-slate-500"}`}>
+                      <th className="py-2">Vuln ID</th><th>Service</th><th>Priority</th><th>CVE ID</th><th>NIST Controls</th><th>ISO 27001 Controls</th><th>Status</th>
+                    </tr></thead>
+                    <tbody>
+                      {compliance.compliance_mappings?.map((m, i) => (
+                        <tr key={i} className={`border-b ${dark ? "border-slate-800" : ""}`}>
+                          <td className="py-2 font-mono text-xs">{m.vuln_id}</td>
+                          <td className="font-medium">{m.service}</td>
+                          <td>{priorityPill(m.priority)}</td>
+                          <td className={`font-mono text-xs ${m.cve_id ? "text-blue-400" : muted}`}>{m.cve_id || "—"}</td>
+                          <td>
+                            <div className="flex flex-wrap gap-1">
+                              {m.nist?.controls?.map(c => (
+                                <span key={c} className={`text-xs px-1.5 py-0.5 rounded font-mono ${dark ? "bg-indigo-900 text-indigo-300" : "bg-indigo-100 text-indigo-700"}`}>{c}</span>
+                              ))}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="flex flex-wrap gap-1">
+                              {m.iso?.controls?.map(c => (
+                                <span key={c} className={`text-xs px-1.5 py-0.5 rounded font-mono ${dark ? "bg-cyan-900 text-cyan-300" : "bg-cyan-100 text-cyan-700"}`}>{c}</span>
+                              ))}
+                            </div>
+                          </td>
+                          <td><span className={`text-xs px-2 py-0.5 rounded-full ${m.status === "Fixed" ? "bg-green-900 text-green-300" : m.status === "Accepted" ? "bg-blue-900 text-blue-300" : "bg-red-900 text-red-300"}`}>{m.status}</span></td>
+                        </tr>
+                      ))}
+                      {!compliance.compliance_mappings?.length && <tr><td colSpan={7} className={`py-6 text-center ${muted}`}>No compliance data. Run a scan first.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+          </>
+        )}
+
+        {/* ══ TERMINAL ══ */}
+        {page === "terminal" && (
+          <Panel title="SOC Terminal" icon={TerminalSquare} dark={dark}>
+            <div className="rounded-xl p-3 h-80 overflow-auto font-mono text-xs bg-black border border-green-900 text-green-400">
+              {terminalLogs.map((l, i) => <div key={i}>&gt; {l}</div>)}
+            </div>
+          </Panel>
+        )}
+
+        <div className={`text-xs text-center pb-4 ${muted}`}>VulnGuard AI • Enterprise SOC Dashboard • FastAPI + Nmap + OWASP ZAP + NVD</div>
+      </div>
+    </div>
+  );
+}

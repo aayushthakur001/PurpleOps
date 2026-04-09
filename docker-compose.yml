@@ -1,0 +1,90 @@
+# version: "3.9"
+
+services:
+
+  # ── REDIS ──────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: vulnguard_redis
+    ports:
+      - "6379:6379"
+    restart: always
+    networks:
+      - vulnguard_net
+
+  # ── BACKEND ────────────────────────────
+  backend:
+    build: ./backend
+    container_name: vulnguard_backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    env_file:
+      - ./backend/.env
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      - redis
+    restart: always
+    networks:
+      - vulnguard_net
+
+  # ── CELERY WORKER ──────────────────────
+  celery_worker:
+    build: ./backend
+    container_name: vulnguard_celery
+    command: celery -A task_queue.celery_app worker --loglevel=info
+    volumes:
+      - ./backend:/app
+    env_file:
+      - ./backend/.env
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      - redis
+      - backend
+    restart: always
+    networks:
+      - vulnguard_net
+
+  # ── FRONTEND ───────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NODE_VERSION: "22"
+    container_name: vulnguard_frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_BASE=http://backend:8000
+    depends_on:
+      - backend
+    restart: always
+    networks:
+      - vulnguard_net
+
+  # ── OWASP ZAP ──────────────────────────
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    container_name: vulnguard_zap
+    command: >
+      zap.sh -daemon -host 0.0.0.0 -port 8090
+      -config api.disablekey=true
+      -config api.addrs.addr.name=.*
+      -config api.addrs.addr.regex=true
+    ports:
+      - "8090:8090"
+    restart: always
+    networks:
+      - vulnguard_net
+
+networks:
+  vulnguard_net:
+    driver: bridge
