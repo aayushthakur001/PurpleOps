@@ -411,8 +411,9 @@ Expected output:
 
 ## 📸 Screenshots
 
-> Dashboard, Analytics, Compliance, Alert Center — screenshots available in `/docs/screenshots/`
+> Dashboard, Analytics, Compliance, Alert Center — screenshots available in `/docs/Screenshots/`
 
+![Dashboard](docs/Screenshots/dashboard.png)
 ---
 
 ## ⚠️ Ethical Use Notice
